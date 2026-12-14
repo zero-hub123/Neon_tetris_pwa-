@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<meta name="description" content="スマホで遊べるネオン風テトリスゲーム">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEON TETRIS">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>NEON TETRIS</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101e31;--cyan:#53e6f2;--gold:#ffd166}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at top,#142944,#07111f 65%);color:#f4f8ff;font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
+body{min-height:100svh;display:flex;justify-content:center;align-items:center;padding:12px;touch-action:pan-y}
+.app{width:min(100%,760px);display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:start}
+.game-wrap{position:relative;min-width:0}
+canvas#board{display:block;width:100%;height:auto;max-height:82svh;aspect-ratio:1/2;background:#07101d;border:1px solid #29435c;border-radius:12px;box-shadow:0 14px 40px #0008;touch-action:none}
+.side{background:#0d1a2b;border:1px solid #203b55;border-radius:14px;padding:13px}
+h1{font-size:20px;letter-spacing:.12em;margin:0 0 12px;color:var(--cyan)}
+.stat{display:flex;justify-content:space-between;gap:8px;margin:8px 0;font-size:14px;color:#b8cce0}
+.stat strong{color:#fff;font-variant-numeric:tabular-nums}
+#score{color:var(--gold);font-size:22px}
+#next{width:100px;height:100px;display:block;background:#07111f;border-radius:8px;margin:7px auto 12px}
+.status{text-align:center;color:var(--cyan);font-size:12px;letter-spacing:.15em;margin:4px 0 10px;min-height:18px}
+button{border:1px solid #35546e;background:linear-gradient(#1b3652,#10243a);color:#fff;border-radius:10px;padding:10px 12px;font-weight:650;font-size:14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px);background:#28506f}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.sound{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:10px 0;color:#c6d6e6}
+.sound input{accent-color:var(--cyan)}
+.mobile-controls{display:none;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px;touch-action:none}
+.mobile-controls button{padding:14px 0;font-size:20px;user-select:none;-webkit-user-select:none}
+.hint{font-size:11px;line-height:1.55;color:#8fa8c1;margin-top:10px}
+@media(max-width:600px){
+ body{align-items:flex-start;padding:8px}
+ .app{grid-template-columns:minmax(0,1fr);gap:8px;width:min(100%,430px)}
+ .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:start}
+ canvas#board{max-height:63svh;border-radius:9px}
+ .side{padding:9px}
+ h1{font-size:16px;margin-bottom:7px}
+ .stat{font-size:12px;margin:6px 0}
+ #score{font-size:18px}
+ #next{width:78px;height:78px;margin:4px auto 7px}
+ .sound{font-size:11px;margin:7px 0}
+ .actions{grid-template-columns:1fr}
+ .actions button{padding:9px 5px;font-size:12px}
+ .mobile-controls{display:grid}
+ .mobile-controls button{padding:13px 0}
+ .hint{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="game-layout">
+  <div class="game-wrap"><canvas id="board" width="300" height="600" aria-label="テトリスゲーム"></canvas></div>
+  <aside class="side">
+   <h1>NEON TETRIS</h1>
+   <div class="status" id="status">PLAYING</div>
+   <div class="stat"><span>スコア</span><strong id="score">0</strong></div>
+   <div class="stat"><span>ハイスコア</span><strong id="high">0</strong></div>
+   <div class="stat"><span>レベル</span><strong id="level">1</strong></div>
+   <div class="stat"><span>消したライン</span><strong id="lines">0</strong></div>
+   <div class="stat"><span>NEXT</span></div>
+   <canvas id="next" width="100" height="100"></canvas>
+   <div class="actions">
+    <button id="restart">↻ リスタート</button>
+    <button id="pause">Ⅱ 一時停止</button>
+   </div>
+   <label class="sound"><span>BGM</span><input id="bgm" type="checkbox" checked></label>
+   <label class="sound"><span>効果音</span><input id="sfx" type="checkbox" checked></label>
+   <div class="hint">PC: ← → 移動 / ↑ 回転 / ↓ 落下 / Space 一気に落下 / P 一時停止</div>
+  </aside>
+ </div>
+ <div class="mobile-controls" aria-label="スマホ操作">
+  <button data-act="left" aria-label="左">←</button>
+  <button data-act="down" aria-label="下">↓</button>
+  <button data-act="rotate" aria-label="回転">↻</button>
+  <button data-act="right" aria-label="右">→</button>
+  <button data-act="drop" aria-label="一気に落下">⤓</button>
+ </div>
+</div>
+<script>
+(()=>{
+'use strict';
+const W=10,H=20,canvas=document.getElementById('board'),ctx=canvas.getContext('2d');
+const nc=document.getElementById('next'),nctx=nc.getContext('2d');
+const $=id=>document.getElementById(id);
+const shapes={
+ I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+ J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]],
+ O:[[1,1],[1,1]],S:[[0,1,1],[1,1,0],[0,0,0]],
+ T:[[0,1,0],[1,1,1],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]]
+};
+const colors={I:'#53e6f2',J:'#748cff',L:'#ffad5c',O:'#ffe066',S:'#68e0a0',T:'#c18bff',Z:'#ff7185'};
+const types=Object.keys(shapes);
+let arena,active,next,score=0,high=0,lines=0,level=1,dropMs=900,dropTimer=0,last=0,running=true,paused=false,raf=0;
+try{high=Number(localStorage.getItem('neonTetrisHigh')||0)}catch(e){}
+$('high').textContent=high;
+function matrix(w,h){return Array.from({length:h},()=>Array(w).fill(0))}
+function piece(t){return {type:t,m:shapes[t].map(r=>r.slice()),x:0,y:0}}
+function random(){return piece(types[Math.floor(Math.random()*types.length)])}
+function spawn(){active=next||random();next=random();active.x=Math.floor((W-active.m[0].length)/2);active.y=0;drawNext();if(hit(active))endGame()}
+function hit(p){for(let y=0;y<p.m.length;y++)for(let x=0;x<p.m[y].length;x++)if(p.m[y][x]){let ax=p.x+x,ay=p.y+y;if(ax<0||ax>=W||ay>=H||(ay>=0&&arena[ay][ax]))return true}return false}
+function merge(){active.m.forEach((r,y)=>r.forEach((v,x)=>{if(v&&active.y+y>=0)arena[active.y+y][active.x+x]=active.type}))}
+function rotate(){let old=active.m;let m=old[0].map((_,i)=>old.map(r=>r[i]).reverse());active.m=m;for(let k of [0,-1,1,-2,2]){active.x+=k;if(!hit(active))return;active.x-=k}active.m=old;sound(150,.06)}
+function move(dx){active.x+=dx;if(hit(active))active.x-=dx;else sound(420,.025)}
+function fall(){active.y++;if(hit(active)){active.y--;merge();clear();spawn()}dropTimer=0}
+function hardDrop(){let n=0;while(!hit({...active,y:active.y+1})){active.y++;n++}merge();sound(100,.12);clear();spawn();dropTimer=0}
+function clear(){let count=0;for(let y=H-1;y>=0;y--){if(arena[y].every(Boolean)){arena.splice(y,1);arena.unshift(Array(W).fill(0));count++;y++}}
+ if(count){const points=[0,100,300,500,800][count]||800;score+=points*level;lines+=count;let newLevel=Math.floor(lines/10)+1;if(newLevel>level){level=newLevel;sound(740,.18)}level=Math.min(level,20);dropMs=Math.max(75,900*Math.pow(.84,level-1));sound(520+count*100,.12);sync();}}
+function sync(){ $('score').textContent=score;$('level').textContent=level;$('lines').textContent=lines;if(score>high){high=score;$('high').textContent=high;try{localStorage.setItem('neonTetrisHigh',String(high))}catch(e){}}}
+function endGame(){running=false;paused=false;$('status').textContent='GAME OVER';$('pause').textContent='Ⅱ 一時停止';sound(90,.5);if(score>high)sync()}
+function reset(){cancelAnimationFrame(raf);arena=matrix(W,H);score=0;lines=0;level=1;dropMs=900;dropTimer=0;paused=false;running=true;next=random();spawn();sync();$('status').textContent='PLAYING';$('pause').textContent='Ⅱ 一時停止';last=performance.now();raf=requestAnimationFrame(loop)}
+function togglePause(){if(!running)return;paused=!paused;$('status').textContent=paused?'PAUSED':'PLAYING';$('pause').textContent=paused?'▶ 再開':'Ⅱ 一時停止';last=performance.now();if(!paused)raf=requestAnimationFrame(loop)}
+function drawCell(x,y,type,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=colors[type];ctx.fillRect(x+.04,y+.04,.92,.92);ctx.fillStyle='#ffffff30';ctx.fillRect(x+.12,y+.12,.76,.12);ctx.globalAlpha=1}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#07101d';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172b40';ctx.lineWidth=.025;for(let y=0;y<H;y++)for(let x=0;x<W;x++)ctx.strokeRect(x,y,1,1);
+ arena.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(x,y,v)}));
+ if(active){let ghost={...active};while(!hit({...ghost,y:ghost.y+1}))ghost.y++;active.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(ghost.x+x,ghost.y+y,active.type,.2)}));active.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(active.x+x,active.y+y,active.type)}))}
+}
+function drawNext(){nctx.clearRect(0,0,5,5);if(!next)return;let m=next.m,ox=(5-m[0].length)/2,oy=(5-m.length)/2;nctx.fillStyle=colors[next.type];m.forEach((r,y)=>r.forEach((v,x)=>{if(v)nctx.fillRect(ox+x+.04,oy+y+.04,.92,.92)}))}
+function loop(t){if(!running||paused)return;let dt=Math.min(t-last,100);last=t;dropTimer+=dt;if(dropTimer>=dropMs)fall();draw();raf=requestAnimationFrame(loop)}
+// Simple synthesized audio. Browsers require a user gesture before sound can start.
+let audio=null,bgmTimer=null,bgmStep=0;
+function audioReady(){if(!audio){let A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}if(audio&&audio.state==='suspended')audio.resume();return audio}
+function tone(freq,duration=.08,volume=.12,wave='sine'){if(!$('sfx').checked)return;let a=audioReady();if(!a)return;let o=a.createOscillator(),g=a.createGain(),now=a.currentTime;o.type=wave;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+duration+.02)}
+function sound(f,d){tone(f,d,.09)}
+const melody=[392,494,587,494,330,392,494,392,440,523,659,523,349,440,523,440];
+function bgmTick(){if(!$('bgm').checked||!running||paused)return;let a=audioReady();if(!a)return;let f=melody[bgmStep++%melody.length];let o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.035,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.22);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+.24)}
+function startBgm(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=setInterval(bgmTick,260)}
+$('bgm').addEventListener('change',()=>{audioReady();if(!$('bgm').checked&&bgmTimer){clearInterval(bgmTimer);bgmTimer=null}else if($('bgm').checked)startBgm()});
+$('sfx').addEventListener('change',audioReady);
+$('restart').addEventListener('click',()=>{audioReady();reset();if($('bgm').checked)startBgm()});
+$('pause').addEventListener('click',()=>{audioReady();togglePause()});
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key==='p'||e.key==='P'){togglePause();return}if(!running||paused)return;audioReady();if(e.key==='ArrowLeft')move(-1);else if(e.key==='ArrowRight')move(1);else if(e.key==='ArrowDown')fall();else if(e.key==='ArrowUp')rotate();else if(e.key===' ')hardDrop();draw()},{passive:false});
+// Touch buttons: press-and-hold repeats left/right/down.
+let holdTimer=null,holdAction=null;
+function act(a){if(!running||paused)return;audioReady();if(a==='left')move(-1);if(a==='right')move(1);if(a==='down')fall();if(a==='rotate')rotate();if(a==='drop')hardDrop();draw()}
+document.querySelectorAll('[data-act]').forEach(b=>{
+ const a=b.dataset.act;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();act(a);if(['left','right','down'].includes(a)){holdAction=a;holdTimer=setTimeout(()=>{holdTimer=setInterval(()=>act(holdAction),75)},220)}});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{clearTimeout(holdTimer);clearInterval(holdTimer);holdTimer=null;holdAction=null}));
+});
+// Swipe gesture on the board: horizontal movement, down = soft drop, tap = rotate, swipe up = hard drop.
+let sx=0,sy=0,st=0;
+canvas.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now()});
+canvas.addEventListener('pointerup',e=>{if(!running||paused)return;let dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)<18&&Math.abs(dy)<18){act('rotate')}else if(Math.abs(dx)>Math.abs(dy)){let n=Math.max(1,Math.round(Math.abs(dx)/28));for(let i=0;i<n;i++)act(dx<0?'left':'right')}else if(dy>0){let n=Math.max(1,Math.round(dy/28));for(let i=0;i<n;i++)act('down')}else act('drop')});
+reset();startBgm();
+})();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }</script>
+</body>
+</html>
