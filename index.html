@@ -17,9 +17,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at top,#142944,#07111f 65%);color:#f4f8ff;font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
 body{min-height:100svh;display:flex;justify-content:center;align-items:center;padding:12px;touch-action:pan-y}
-.app{width:min(100%,760px);display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:start}
+.app{width:min(100%,760px);display:block}
+.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:start}
 .game-wrap{position:relative;min-width:0}
-canvas#board{display:block;width:100%;height:auto;max-height:82svh;aspect-ratio:1/2;background:#07101d;border:1px solid #29435c;border-radius:12px;box-shadow:0 14px 40px #0008;touch-action:none}
+canvas#board{display:block;width:100%;height:auto;max-height:none;aspect-ratio:1/2;background:#07101d;border:1px solid #29435c;border-radius:12px;box-shadow:0 14px 40px #0008;touch-action:none}
 .side{background:#0d1a2b;border:1px solid #203b55;border-radius:14px;padding:13px}
 h1{font-size:20px;letter-spacing:.12em;margin:0 0 12px;color:var(--cyan)}
 .stat{display:flex;justify-content:space-between;gap:8px;margin:8px 0;font-size:14px;color:#b8cce0}
@@ -37,9 +38,10 @@ button:active{transform:translateY(1px);background:#28506f}
 .hint{font-size:11px;line-height:1.55;color:#8fa8c1;margin-top:10px}
 @media(max-width:600px){
  body{align-items:flex-start;padding:8px}
- .app{grid-template-columns:minmax(0,1fr);gap:8px;width:min(100%,430px)}
+ .app{width:min(100%,430px)}
+ .game-layout{grid-template-columns:minmax(0,1fr) 112px;gap:8px}
  .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:start}
- canvas#board{max-height:63svh;border-radius:9px}
+ canvas#board{max-height:none;border-radius:9px}
  .side{padding:9px}
  h1{font-size:16px;margin-bottom:7px}
  .stat{font-size:12px;margin:6px 0}
@@ -118,11 +120,11 @@ function endGame(){running=false;paused=false;$('status').textContent='GAME OVER
 function reset(){cancelAnimationFrame(raf);arena=matrix(W,H);score=0;lines=0;level=1;dropMs=900;dropTimer=0;paused=false;running=true;next=random();spawn();sync();$('status').textContent='PLAYING';$('pause').textContent='Ⅱ 一時停止';last=performance.now();raf=requestAnimationFrame(loop)}
 function togglePause(){if(!running)return;paused=!paused;$('status').textContent=paused?'PAUSED':'PLAYING';$('pause').textContent=paused?'▶ 再開':'Ⅱ 一時停止';last=performance.now();if(!paused)raf=requestAnimationFrame(loop)}
 function drawCell(x,y,type,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=colors[type];ctx.fillRect(x+.04,y+.04,.92,.92);ctx.fillStyle='#ffffff30';ctx.fillRect(x+.12,y+.12,.76,.12);ctx.globalAlpha=1}
-function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#07101d';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172b40';ctx.lineWidth=.025;for(let y=0;y<H;y++)for(let x=0;x<W;x++)ctx.strokeRect(x,y,1,1);
+function draw(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle='#07101d';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172b40';ctx.lineWidth=.025;for(let y=0;y<H;y++)for(let x=0;x<W;x++)ctx.strokeRect(x,y,1,1);
  arena.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(x,y,v)}));
  if(active){let ghost={...active};while(!hit({...ghost,y:ghost.y+1}))ghost.y++;active.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(ghost.x+x,ghost.y+y,active.type,.2)}));active.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawCell(active.x+x,active.y+y,active.type)}))}
 }
-function drawNext(){nctx.clearRect(0,0,5,5);if(!next)return;let m=next.m,ox=(5-m[0].length)/2,oy=(5-m.length)/2;nctx.fillStyle=colors[next.type];m.forEach((r,y)=>r.forEach((v,x)=>{if(v)nctx.fillRect(ox+x+.04,oy+y+.04,.92,.92)}))}
+function drawNext(){nctx.setTransform(nc.width/5,0,0,nc.height/5,0,0);nctx.clearRect(0,0,5,5);if(!next)return;let m=next.m,ox=(5-m[0].length)/2,oy=(5-m.length)/2;nctx.fillStyle=colors[next.type];m.forEach((r,y)=>r.forEach((v,x)=>{if(v)nctx.fillRect(ox+x+.04,oy+y+.04,.92,.92)}))}
 function loop(t){if(!running||paused)return;let dt=Math.min(t-last,100);last=t;dropTimer+=dt;if(dropTimer>=dropMs)fall();draw();raf=requestAnimationFrame(loop)}
 // Simple synthesized audio. Browsers require a user gesture before sound can start.
 let audio=null,bgmTimer=null,bgmStep=0;
@@ -130,10 +132,13 @@ function audioReady(){if(!audio){let A=window.AudioContext||window.webkitAudioCo
 function tone(freq,duration=.08,volume=.12,wave='sine'){if(!$('sfx').checked)return;let a=audioReady();if(!a)return;let o=a.createOscillator(),g=a.createGain(),now=a.currentTime;o.type=wave;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+duration+.02)}
 function sound(f,d){tone(f,d,.09)}
 const melody=[392,494,587,494,330,392,494,392,440,523,659,523,349,440,523,440];
-function bgmTick(){if(!$('bgm').checked||!running||paused)return;let a=audioReady();if(!a)return;let f=melody[bgmStep++%melody.length];let o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.035,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.22);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+.24)}
-function startBgm(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=setInterval(bgmTick,260)}
-$('bgm').addEventListener('change',()=>{audioReady();if(!$('bgm').checked&&bgmTimer){clearInterval(bgmTimer);bgmTimer=null}else if($('bgm').checked)startBgm()});
-$('sfx').addEventListener('change',audioReady);
+function bgmTick(){if(!audioUnlocked||!audio||audio.state!=='running'||!$('bgm').checked||!running||paused)return;let a=audio;let f=melody[bgmStep++%melody.length];let o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.035,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.22);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+.24)}
+function startBgm(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}if(audioUnlocked&&$('bgm').checked)bgmTimer=setInterval(bgmTick,260)}
+function unlockAudio(){if(audioUnlocked)return;const a=audioReady();if(a){audioUnlocked=true;if($('bgm').checked)startBgm()}}
+document.addEventListener('pointerdown',unlockAudio,{once:true});
+document.addEventListener('keydown',unlockAudio,{once:true});
+$('bgm').addEventListener('change',()=>{if($('bgm').checked){unlockAudio();startBgm()}else if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}});
+$('sfx').addEventListener('change',()=>{if($('sfx').checked)unlockAudio()});
 $('restart').addEventListener('click',()=>{audioReady();reset();if($('bgm').checked)startBgm()});
 $('pause').addEventListener('click',()=>{audioReady();togglePause()});
 document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key==='p'||e.key==='P'){togglePause();return}if(!running||paused)return;audioReady();if(e.key==='ArrowLeft')move(-1);else if(e.key==='ArrowRight')move(1);else if(e.key==='ArrowDown')fall();else if(e.key==='ArrowUp')rotate();else if(e.key===' ')hardDrop();draw()},{passive:false});
@@ -149,7 +154,7 @@ document.querySelectorAll('[data-act]').forEach(b=>{
 let sx=0,sy=0,st=0;
 canvas.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now()});
 canvas.addEventListener('pointerup',e=>{if(!running||paused)return;let dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)<18&&Math.abs(dy)<18){act('rotate')}else if(Math.abs(dx)>Math.abs(dy)){let n=Math.max(1,Math.round(Math.abs(dx)/28));for(let i=0;i<n;i++)act(dx<0?'left':'right')}else if(dy>0){let n=Math.max(1,Math.round(dy/28));for(let i=0;i<n;i++)act('down')}else act('drop')});
-reset();startBgm();
+reset();
 })();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }</script>
