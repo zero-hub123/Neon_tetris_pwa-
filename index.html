@@ -33,6 +33,7 @@ button:active{transform:translateY(1px);background:#28506f}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .sound{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:10px 0;color:#c6d6e6}
 .sound input{accent-color:var(--cyan)}
+ .sound-enable{width:100%;margin:8px 0 12px;padding:10px 12px;border:1px solid #53e6f2;border-radius:9px;background:#102b3b;color:#e9fbff;font-weight:700;cursor:pointer;font-size:13px}.sound-enable.enabled{border-color:#68e0a0;color:#9af5c0}
 .mobile-controls{display:none;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px;touch-action:none}
 .mobile-controls button{padding:14px 0;font-size:20px;user-select:none;-webkit-user-select:none}
 .hint{font-size:11px;line-height:1.55;color:#8fa8c1;margin-top:10px}
@@ -73,6 +74,7 @@ button:active{transform:translateY(1px);background:#28506f}
     <button id="restart">↻ リスタート</button>
     <button id="pause">Ⅱ 一時停止</button>
    </div>
+   <button id="enableSound" class="sound-enable" type="button">🔊 音声を有効にする</button>
    <label class="sound"><span>BGM</span><input id="bgm" type="checkbox" checked></label>
    <label class="sound"><span>効果音</span><input id="sfx" type="checkbox" checked></label>
    <div class="hint">PC: ← → 移動 / ↑ 回転 / ↓ 落下 / Space 一気に落下 / P 一時停止</div>
@@ -126,25 +128,67 @@ function draw(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.cle
 }
 function drawNext(){nctx.setTransform(nc.width/5,0,0,nc.height/5,0,0);nctx.clearRect(0,0,5,5);if(!next)return;let m=next.m,ox=(5-m[0].length)/2,oy=(5-m.length)/2;nctx.fillStyle=colors[next.type];m.forEach((r,y)=>r.forEach((v,x)=>{if(v)nctx.fillRect(ox+x+.04,oy+y+.04,.92,.92)}))}
 function loop(t){if(!running||paused)return;let dt=Math.min(t-last,100);last=t;dropTimer+=dt;if(dropTimer>=dropMs)fall();draw();raf=requestAnimationFrame(loop)}
-// Simple synthesized audio. Browsers require a user gesture before sound can start.
-let audio=null,bgmTimer=null,bgmStep=0;
-function audioReady(){if(!audio){let A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}if(audio&&audio.state==='suspended')audio.resume();return audio}
-function tone(freq,duration=.08,volume=.12,wave='sine'){if(!$('sfx').checked)return;let a=audioReady();if(!a)return;let o=a.createOscillator(),g=a.createGain(),now=a.currentTime;o.type=wave;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+duration+.02)}
+// Synthesized Web Audio. iOS/Safari requires resume() inside a user gesture.
+let audio=null, audioUnlocked=false, bgmTimer=null, bgmStep=0;
+function audioReady(){
+  if(!audio){
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return null;
+    try{audio=new C({latencyHint:'interactive'});}catch(e){try{audio=new C();}catch(err){return null;}}
+  }
+  return audio;
+}
+function emitTone(freq,duration=.08,volume=.12,wave='sine'){
+  if(!$('sfx').checked||!audio||audio.state!=='running')return;
+  try{
+    const o=audio.createOscillator(),g=audio.createGain(),n=audio.currentTime;
+    o.type=wave;o.frequency.setValueAtTime(freq,n);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(Math.max(.001,volume),n+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,n+duration);
+    o.connect(g);g.connect(audio.destination);o.start(n);o.stop(n+duration+.025);
+  }catch(e){}
+}
+function tone(freq,duration=.08,volume=.12,wave='sine'){
+  if(!$('sfx').checked)return;
+  if(audioUnlocked&&audio&&audio.state==='running'){emitTone(freq,duration,volume,wave);return;}
+  unlockAudio().then(ok=>{if(ok)emitTone(freq,duration,volume,wave);});
+}
 function sound(f,d){tone(f,d,.09)}
 const melody=[392,494,587,494,330,392,494,392,440,523,659,523,349,440,523,440];
-function bgmTick(){if(!audioUnlocked||!audio||audio.state!=='running'||!$('bgm').checked||!running||paused)return;let a=audio;let f=melody[bgmStep++%melody.length];let o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.035,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.22);o.connect(g);g.connect(a.destination);o.start(n);o.stop(n+.24)}
-function startBgm(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}if(audioUnlocked&&$('bgm').checked)bgmTimer=setInterval(bgmTick,260)}
-function unlockAudio(){if(audioUnlocked)return;const a=audioReady();if(a){audioUnlocked=true;if($('bgm').checked)startBgm()}}
-document.addEventListener('pointerdown',unlockAudio,{once:true});
-document.addEventListener('keydown',unlockAudio,{once:true});
-$('bgm').addEventListener('change',()=>{if($('bgm').checked){unlockAudio();startBgm()}else if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}});
-$('sfx').addEventListener('change',()=>{if($('sfx').checked)unlockAudio()});
-$('restart').addEventListener('click',()=>{audioReady();reset();if($('bgm').checked)startBgm()});
-$('pause').addEventListener('click',()=>{audioReady();togglePause()});
-document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key==='p'||e.key==='P'){togglePause();return}if(!running||paused)return;audioReady();if(e.key==='ArrowLeft')move(-1);else if(e.key==='ArrowRight')move(1);else if(e.key==='ArrowDown')fall();else if(e.key==='ArrowUp')rotate();else if(e.key===' ')hardDrop();draw()},{passive:false});
+function bgmTick(){
+  if(!audioUnlocked||!audio||audio.state!=='running'||!$('bgm').checked||!running||paused)return;
+  const f=melody[bgmStep++%melody.length],n=audio.currentTime;
+  try{
+    const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.035,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.22);
+    o.connect(g);g.connect(audio.destination);o.start(n);o.stop(n+.24);
+  }catch(e){}
+}
+function stopBgm(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}}
+function startBgm(){
+  stopBgm();
+  if(audioUnlocked&&audio&&audio.state==='running'&&$('bgm').checked&&running&&!paused)bgmTimer=setInterval(bgmTick,260);
+}
+function unlockAudio(){
+  const ac=audioReady();if(!ac)return Promise.resolve(false);
+  // Invoke resume synchronously in the originating tap/click gesture.
+  let p;try{p=ac.state==='suspended'?ac.resume():Promise.resolve();}catch(e){return Promise.resolve(false);}
+  return Promise.resolve(p).then(()=>{
+    audioUnlocked=ac.state==='running';
+    if(audioUnlocked){$('enableSound').textContent='✓ 音声は有効です';$('enableSound').classList.add('enabled');startBgm();}
+    return audioUnlocked;
+  }).catch(()=>false);
+}
+$('enableSound').addEventListener('click',()=>{unlockAudio();});
+$('bgm').addEventListener('change',()=>{if($('bgm').checked)unlockAudio().then(startBgm);else stopBgm();});
+$('sfx').addEventListener('change',()=>{if($('sfx').checked)unlockAudio();});
+$('restart').addEventListener('click',()=>{unlockAudio();reset();});
+$('pause').addEventListener('click',()=>{unlockAudio();togglePause();if(paused)stopBgm();else startBgm();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBgm();else if(audioUnlocked&&audio&&audio.state==='running')startBgm();});
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key==='p'||e.key==='P'){togglePause();return}if(!running||paused)return;unlockAudio();if(e.key==='ArrowLeft')move(-1);else if(e.key==='ArrowRight')move(1);else if(e.key==='ArrowDown')fall();else if(e.key==='ArrowUp')rotate();else if(e.key===' ')hardDrop();draw()},{passive:false});
 // Touch buttons: press-and-hold repeats left/right/down.
 let holdTimer=null,holdAction=null;
-function act(a){if(!running||paused)return;audioReady();if(a==='left')move(-1);if(a==='right')move(1);if(a==='down')fall();if(a==='rotate')rotate();if(a==='drop')hardDrop();draw()}
+function act(a){if(!running||paused)return;unlockAudio();if(a==='left')move(-1);if(a==='right')move(1);if(a==='down')fall();if(a==='rotate')rotate();if(a==='drop')hardDrop();draw()}
 document.querySelectorAll('[data-act]').forEach(b=>{
  const a=b.dataset.act;
  b.addEventListener('pointerdown',e=>{e.preventDefault();act(a);if(['left','right','down'].includes(a)){holdAction=a;holdTimer=setTimeout(()=>{holdTimer=setInterval(()=>act(holdAction),75)},220)}});
